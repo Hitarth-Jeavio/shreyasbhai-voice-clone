@@ -15,13 +15,21 @@ Shreyas hangs up by himself after his goodbye once both mics are clear. You can 
 
 ## Fresh installation
 
-Use an Apple Silicon Mac with Homebrew, uv and Python 3.11. Connect the Mac and phone to the same private Tailscale network. Setup installs the voice worker environment, LiveKit server, the browser SDK and the Whisper and Qwen weights. On its first run the launcher installs its own `.venv-livekit-v2`. It expects a private 24 kHz mono PCM16 file at `voices/reference.wav` and its exact spoken words in `voices/reference.txt`. Without the transcript, cloning falls back to a weaker speaker-embedding-only mode. `VT_QWEN_MODEL=1.7B` selects the larger cached voice model; 0.6B is the default and the presenter's choice. Name pronunciations for speech are in `app/pronounce.py`. To enroll an authorized recording, run the following from the project folder, then trim it and write its transcript as described in [PROGRESS](docs/PROGRESS.md).
+Use an Apple Silicon Mac with Homebrew, uv and Python 3.11. Connect the Mac and phone either to the same private Tailscale network, or, where Tailscale can't be installed, to the same Wi-Fi or phone hotspot (see Local Wi-Fi mode below). Setup installs the voice worker environment, LiveKit server, the browser SDK and the Whisper and Qwen weights. On its first run the launcher installs its own `.venv-livekit-v2`. It expects a private 24 kHz mono PCM16 file at `voices/reference.wav` and its exact spoken words in `voices/reference.txt`. Without the transcript, cloning falls back to a weaker speaker-embedding-only mode. `VT_QWEN_MODEL=1.7B` selects the larger cached voice model; 0.6B is the default and the presenter's choice. Name pronunciations for speech are in `app/pronounce.py`. To enroll an authorized recording, run the following from the project folder, then trim it and write its transcript as described in [PROGRESS](docs/PROGRESS.md).
 
 ```sh
 .venv-qwen/bin/python -m scripts.enroll_voice --authorized --start 0.60 "$HOME/Downloads/Voice 261216_163524.m4a"
 ```
 
 The pinned host and voice worker packages are in `requirements.txt` and `requirements-qwen.txt`. Run the tests with `.venv-livekit-v2/bin/python -B -m unittest discover -s tests` and lint with `uvx ruff check app tests scripts`.
+
+## Local Wi-Fi mode (no Tailscale)
+
+When Tailscale isn't installed or connected, the launcher uses the Mac's private Wi-Fi address instead. Force it with `VT_NETWORK=local "./Start Call.command"` (or `VT_NETWORK=tailscale` to require Tailscale). The Mac serves the phone page and LiveKit over HTTPS on ports 8443 and 9443 of that address, using a small VoiceTwin certificate authority created with the macOS `openssl` in `.mobile/tls/`. It is limited to private IP addresses, so it cannot vouch for public websites. The pairing page shows a second QR code to download it on port 8080. Trust it once per phone:
+- **iPhone:** Settings → Profile Downloaded → Install, then General → About → Certificate Trust Settings → turn on VoiceTwin local CA.
+- **Android:** Settings → Security → Encryption & credentials → Install a certificate → CA certificate.
+
+Remove it after the event. Guest or venue Wi-Fi often blocks devices from reaching each other ("client isolation"). Use your phone's hotspot for the Mac on stage. If the Wi-Fi address changes, the Mac makes a new server certificate automatically; the phone doesn't need to install anything again. Set `VT_LAN_IP` if the wrong address is chosen. `Check Network.command` checks Tailscale only.
 
 ## Folder layout
 

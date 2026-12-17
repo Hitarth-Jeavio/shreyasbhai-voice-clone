@@ -74,7 +74,7 @@ class RoomKeys:
         )
 
 
-def operator(origin, invite):
+def operator(origin, invite, ca_url=None):
     from starlette.middleware.trustedhost import TrustedHostMiddleware
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -84,28 +84,59 @@ def operator(origin, invite):
     async def home():
         if invite.busy:
             return FileResponse("app/web/active.html", headers=HEADERS)
+        if ca_url:
+            page = (
+                Path("app/web/operator.html")
+                .read_text()
+                .replace(
+                    "Connect your phone to the same Tailscale network.",
+                    "Put your phone on the same Wi-Fi or hotspot as this Mac.",
+                )
+            )
+            page = page.replace(
+                "<section><h1>Scan to call</h1>", LOCAL_SETUP + "<section><h1>Scan to call</h1>"
+            )
+            return Response(page, media_type="text/html", headers=HEADERS)
         return FileResponse("app/web/operator.html", headers=HEADERS)
 
     @app.get("/operator.css")
     async def style():
         return FileResponse("app/web/call.css", headers=HEADERS)
 
+    @app.get("/certificate")
+    async def certificate_qr():
+        if not ca_url:
+            return Response(status_code=404)
+        return Response(qr_png(ca_url), media_type="image/png", headers=HEADERS)
+
     @app.get("/invite")
     async def qr():
-        import io
-
-        import qrcode
-
         if invite.busy:
             return Response(status_code=409)
         if monotonic() >= invite.expires:
             invite.rotate()
-        image = qrcode.make(f"{origin}/#{invite.code}")
-        out = io.BytesIO()
-        image.save(out, format="PNG")
-        return Response(out.getvalue(), media_type="image/png", headers=HEADERS)
+        return Response(qr_png(f"{origin}/#{invite.code}"), media_type="image/png", headers=HEADERS)
 
     return app
+
+
+LOCAL_SETUP = """<section><h1>First time on this phone</h1>
+<p>Scan, download the VoiceTwin certificate and trust it. iPhone: Settings, Profile Downloaded,
+Install, then General, About, Certificate Trust Settings, turn it on. Android: Settings, Security,
+Install a certificate, CA certificate. Remove it after the event.</p>
+<img src="/certificate" width="200" height="200" alt="Certificate download code">
+</section>
+"""
+
+
+def qr_png(text):
+    import io
+
+    import qrcode
+
+    out = io.BytesIO()
+    qrcode.make(text).save(out, format="PNG")
+    return out.getvalue()
 
 
 class PhonePlayback(asyncio.Event):

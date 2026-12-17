@@ -1,9 +1,10 @@
-"""Private V2 host. No dispatch service, Pipecat, Ollama or LiveKit Cloud."""
+"""Private call host. No dispatch service, Pipecat, Ollama or LiveKit Cloud."""
 
 import asyncio
 import os
 import secrets
 import shutil
+import ssl
 import sys
 from contextlib import AsyncExitStack
 from dataclasses import replace
@@ -29,11 +30,37 @@ from app.host import (
     wait_port,
     wait_serve,
 )
+from app.lan import CA_NAME, CA_PORT, ca_download, ensure_certs, lan_address, tls_proxy
 from app.live_debug import configure, duration, startup
 from app.mini import MODEL, Mini, prompt_key
 from app.mobile import Invite, RoomKeys, operator, phone
 from app.speech import warm
 from app.voice import load_voice
+
+
+def network():
+    """Tailscale when it is connected, otherwise the Mac's private Wi-Fi address."""
+    mode = os.getenv("VT_NETWORK", "auto").lower()
+    if mode not in ("auto", "tailscale", "local"):
+        raise SystemExit("VT_NETWORK must be auto, tailscale or local.")
+    if mode != "local":
+        try:
+            return tailnet()
+        except SystemExit as exc:
+            if mode == "tailscale":
+                raise
+            print(f"Tailscale not available ({exc}) Using local Wi-Fi mode.", flush=True)
+    addr = lan_address()
+    return None, str(addr), addr
+
+
+async def verify_local(host, ca):
+    context = ssl.create_default_context(cafile=str(ca))
+    async with httpx.AsyncClient(verify=context, timeout=5) as client:
+        for port in (8443, 9443):
+            response = await client.get(f"https://{host}:{port}/")
+            if response.status_code != 200:
+                raise RuntimeError(f"Local HTTPS on {port} returned {response.status_code}.")
 
 
 async def main(check=False):
@@ -51,9 +78,7 @@ async def main(check=False):
         if not Path(p).is_file()
     ]
     if missing or not shutil.which("livekit-server"):
-        raise SystemExit(
-            "Requires the prepared Mac and local LiveKit server. Run Setup.command."
-        )
+        raise SystemExit("Requires the prepared Mac and local LiveKit server. Run Setup.command.")
     if "pipecat" in sys.modules:
         raise RuntimeError("Unexpected Pipecat import")
     vad = load_vad()
@@ -63,7 +88,8 @@ async def main(check=False):
     if check:
         return
     started = monotonic()
-    cli, host, addr = tailnet()
+    cli, host, addr = network()
+    local = cli is None
     for port in (7861, 7862, 7880, 7881):
         if await listening(port):
             raise SystemExit(f"Port {port} is in use. Stop the other host first.")
@@ -108,7 +134,8 @@ async def main(check=False):
             record_audio=cfg.record_audio,
             use_cloud=True,
         )
-        for app, port in ((ui, 7861), (operator(origin, invite), 7862)):
+        ca_url = f"http://{host}:{CA_PORT}/{CA_NAME}" if local else None
+        for app, port in ((ui, 7861), (operator(origin, invite, ca_url), 7862)):
             server = Server(
                 uvicorn.Config(
                     app,
@@ -127,17 +154,33 @@ async def main(check=False):
         try:
             await wait_port(7861)
             await wait_port(7862)
-            print(
-                "Starting private HTTPS. If Tailscale prints a link below, open it on this Mac "
-                "and enable Serve. Keep Funnel off.",
-                flush=True,
-            )
             managed = {}
-            for public, private in ((8443, 7861), (9443, 7880)):
-                proc = await ensure_route(cli, host, public, private, launch)
-                if proc is not None:
-                    managed[proc] = (public, private)
-                await wait_serve(host, children, first_only=public == 8443, managed=managed)
+            if local:
+                ca, cert, key = await asyncio.to_thread(ensure_certs, addr)
+                listeners = [
+                    await tls_proxy(addr, public, private, cert, key)
+                    for public, private in ((8443, 7861), (9443, 7880))
+                ]
+                listeners.append(await ca_download(addr, ca.parent / CA_NAME))
+                for listener in listeners:
+                    stack.callback(listener.close)
+                await verify_local(host, ca)
+                print(
+                    f"Local Wi-Fi mode on {host}. The phone must be on the same Wi-Fi or hotspot "
+                    "and trust the VoiceTwin certificate once (shown on the pairing page).",
+                    flush=True,
+                )
+            else:
+                print(
+                    "Starting private HTTPS. If Tailscale prints a link below, open it on this Mac "
+                    "and enable Serve. Keep Funnel off.",
+                    flush=True,
+                )
+                for public, private in ((8443, 7861), (9443, 7880)):
+                    proc = await ensure_route(cli, host, public, private, launch)
+                    if proc is not None:
+                        managed[proc] = (public, private)
+                    await wait_serve(host, children, first_only=public == 8443, managed=managed)
             await check_children(children, managed, host)
             startup(
                 "TRANSPORT",
