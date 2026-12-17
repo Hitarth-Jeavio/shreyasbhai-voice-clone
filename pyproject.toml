@@ -1,0 +1,16 @@
+[project]
+name = "voicetwin"
+version = "0.3.0"
+requires-python = ">=3.11,<3.12"
+# Runtime pins live in requirements.txt (host) and requirements-qwen.txt (voice
+# worker). The V1 Pipecat stack and its requirements.txt are archived.
+dependencies = []
+
+[tool.uv]
+environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
+
+[dependency-groups]
+dev = ["ruff>=0.9"]
+
+[tool.ruff]
+line-length = 100
