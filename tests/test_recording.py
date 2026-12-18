@@ -46,5 +46,6 @@ class AudioTest(unittest.TestCase):
                 )
             ) as client:
                 page = client.get("/").text
-                self.assertEqual("Both sides recorded locally" in page, enabled)
-                self.assertIn("AI voice clone", page)
+                self.assertNotIn("recorded locally", page)
+                self.assertNotIn("AI voice clone", page)
+                self.assertNotIn("OpenAI", page)

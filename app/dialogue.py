@@ -1,6 +1,6 @@
 import re
 
-NAMES = "Hitarth, Vidhi, Shreyas, Shreyasbhai."
+NAMES = "Hitarth, Vidhi, Shreyas."
 
 
 def names(text):

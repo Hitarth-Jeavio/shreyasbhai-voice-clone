@@ -134,6 +134,8 @@ class Turn:
     quiet: float | None = None
     overlap_input: bool = False
     outcome: str = "pending"
+    # Non-timing facts such as token counts. Saved beside the timings.
+    info: dict = field(default_factory=dict)
 
     def measure(self, name, begin, end=None):
         if begin is not None:

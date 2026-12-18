@@ -44,6 +44,7 @@ class SpeechWorker:
         self.output = None
         self.closed = False
         self.stop = Event()
+        self.last_wait = 0.0  # seconds the latest request queued behind earlier speech
 
     def interrupt(self):
         self.epoch += 1
@@ -78,8 +79,10 @@ class SpeechWorker:
 
     async def chunks(self, text, rate, timeout=15, *, paced=True):
         epoch = self.epoch
+        queued = time.monotonic()
         async with asyncio.timeout(timeout):
             await self.available.acquire()
+        self.last_wait = time.monotonic() - queued
         if self.closed or epoch != self.epoch:
             self.available.release()
             return

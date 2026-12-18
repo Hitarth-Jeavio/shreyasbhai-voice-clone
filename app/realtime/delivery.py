@@ -1,5 +1,6 @@
 """Mini V3. Keep scene evidence separate from the shared phone's speaker."""
 
+import random
 import re
 
 from app.dialogue import clean
@@ -18,6 +19,23 @@ moving the mic closer to the mouth instead. If the greeting was interrupted, bri
 missing context only if useful. If asked whether you're AI, be explicit and honest."""
 
 RECOVERY = "Sorry, could you say that last bit again?"
+
+# Short acknowledgements, pre-rendered in the cloned voice and played the moment a turn
+# ends if the model is slow to start. Two or three words each so the take checker's pace
+# test passes. Chosen at random, never one of the last few that actually played.
+FILLERS = (
+    "Right, okay.",
+    "Hmm, okay.",
+    "Okay, right.",
+    "Yeah, okay.",
+    "Alright, okay.",
+    "Okay, got it.",
+)
+# Wait this long for the model's first words before covering the gap. After a turn that
+# already used one, wait longer so it does not open every reply.
+FILLER_DELAY = 0.4
+FILLER_DELAY_AFTER = 1.2
+NO_FILLER = re.compile(r"(?i)\b(?:are you|is this|is it|who)\b")
 BUDGET = 3.2
 
 # A narrow guard for accidental language switches observed in rehearsal.
@@ -48,6 +66,21 @@ def revision(raw, latest):
     ):
         return IDENTITY
     return ""
+
+
+def pick_filler(text, recent, available=FILLERS, choose=random.choice):
+    """Return an acknowledgement for this user turn, or "" when it would sound odd."""
+    if len(text.split()) < 3 or NO_FILLER.search(text) or FAREWELL.search(text):
+        return ""
+    fresh = [f for f in FILLERS if f in available and f not in recent]
+    return choose(fresh) if fresh else ""
+
+
+def strip_filler(text):
+    for filler in FILLERS:
+        if text.startswith(filler):
+            return text[len(filler) :].lstrip()
+    return text
 
 
 def pause(text):

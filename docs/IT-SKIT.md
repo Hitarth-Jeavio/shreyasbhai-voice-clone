@@ -1,4 +1,4 @@
-# Rehearsing Shreyasbhai
+# Rehearsing Shreyas
 
 Open **Start Call.command** and scan the private QR. Tell both speakers about local text transcription and recording. Tap Ring, then Answer. The agent cannot inspect Zoom, see the presenters, identify speakers from audio, or independently measure clarity.
 

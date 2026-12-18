@@ -31,17 +31,15 @@ class Pronunciation(unittest.TestCase):
 
     def test_hitarth_respelled_for_speech(self):
         self.assertEqual(
-            spoken_form("Okay Hitarth, and hitarth's mic."), "Okay Hitharth, and Hitharth's mic."
+            spoken_form("Okay Hitarth, and hitarth's mic."), "Okay Hitarthh, and Hitarthh's mic."
         )
         # Already-respelled text is not altered twice.
-        self.assertEqual(spoken_form("Hitharth"), "Hitharth")
+        self.assertEqual(spoken_form("Hitarthh"), "Hitarthh")
 
-    def test_vidhi_respelled_for_speech(self):
-        self.assertEqual(
-            spoken_form("Much better now, Vidhi, and Vidhi's mic."),
-            "Much better now, Vidhee, and Vidhee's mic.",
-        )
-        self.assertEqual(spoken_form("Vidhee"), "Vidhee")
+    def test_vidhi_spoken_as_written(self):
+        # The presenter picked the plain spelling by ear on 2026-12-17.
+        line = "Much better now, Vidhi, and Vidhi's mic."
+        self.assertEqual(spoken_form(line), line)
 
 
 class Takes(unittest.TestCase):

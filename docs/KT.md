@@ -27,7 +27,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the call-flow and service diagrams. I
 2. **Decide whether to answer.** `Shreyas.on_user_turn_completed` ends the call on a stop phrase and yields on pauses or asides (`app/realtime/delivery.py:pause`).
 3. **Build context and simulate the scene.** `app/planning.py:conversation_messages` adds call observations from `app/state.py`: the simulated Zoom feedback (`skit_attendee_update`, `mic_to_check_next`), `likely_speaker` (the presenter Shreyas addressed last, unless someone introduces themselves) and a bounded selection of turns. The persona and plot steps are in `app/skit.py`, delivery style in `delivery.STYLE`.
 4. **Generate and validate.** `app/realtime/stream.py:stream_plan` streams the Mini reply and dispatches units of at least 8 words at sentence boundaries, so short openers join the next sentence. Each unit is cleaned and checked by `app/dialogue.py:correction`. One revision is allowed before any speech.
-5. **Give it a voice.** `Shreyas.tts_node` sends each unit to `app/runtime.py:SpeechWorker`, which drives the isolated Qwen worker (`app/qwen.py`, `app/synthesis.py`). Text is respelled for speech only by `app/pronounce.py` (IT, AI, Hitarth to Hitharth, Vidhi to Vidhee). Cloning uses `voices/reference.wav` plus its exact transcript `voices/reference.txt` at temperature 0.7.
+5. **Give it a voice.** `Shreyas.tts_node` sends each unit to `app/runtime.py:SpeechWorker`, which drives the isolated Qwen worker (`app/qwen.py`, `app/synthesis.py`). Text is respelled for speech only by `app/pronounce.py` (IT, AI, Hitarth to Hitarthh; Vidhi is spoken as written). Cloning uses `voices/reference.wav` plus its exact transcript `voices/reference.txt` at temperature 0.7.
 
 ## 5. Interruption and hang-up
 
@@ -51,7 +51,7 @@ Private and untracked: `voices/` (reference WAV and transcript, listening sets),
 
 ## 7. Setup and privacy
 
-Requirements: Apple Silicon Mac, Homebrew, uv, Python 3.11, Tailscale on the Mac and phone. Host pins are in `requirements.txt` (environment `.venv-livekit-v2`), voice worker pins in `requirements-qwen.txt` (`.venv-qwen`). The OpenAI key is entered at a hidden prompt and kept in memory. Requests set `store` to false. Tell participants about the AI voice, the text sent to OpenAI, the local transcript and the local recording before answering. Never present a prerecorded clip as live.
+Requirements: Apple Silicon Mac, Homebrew, uv, Python 3.11, Tailscale on the Mac and phone. Host pins are in `requirements.txt` (environment `.venv-livekit-v2`), voice worker pins in `requirements-qwen.txt` (`.venv-qwen`). The OpenAI key comes from `OPENAI_API_KEY` in `.env` or the environment, is removed from the process environment after it is read and is kept in memory. Requests set `store` to false. Tell participants about the AI voice, the text sent to OpenAI, the local transcript and the local recording before answering. Never present a prerecorded clip as live.
 
 ## 8. Debugging
 

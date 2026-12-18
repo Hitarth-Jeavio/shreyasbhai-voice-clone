@@ -3,8 +3,9 @@
 import re
 
 # Name respellings, added only after a listening check shows they help.
-# 2026-12-16: the presenter picked "Hitharth" (hih-THARTH) and "Vidhee" (vi-DHEE) by ear.
-RESPELL = {"Hitarth": "Hitharth", "Vidhi": "Vidhee"}
+# 2026-12-17: the presenter picked "Hitarthh" (hi-TARTH, breathy ending) by ear over "Hitharth".
+# 2026-12-17: "Vidhi" is spoken as written; "Vidhee" stressed the wrong syllable (vi-DHEE).
+RESPELL = {"Hitarth": "Hitarthh"}
 ACRONYMS = {"IT": "I.T.", "AI": "A.I.", "PC": "P.C."}
 
 

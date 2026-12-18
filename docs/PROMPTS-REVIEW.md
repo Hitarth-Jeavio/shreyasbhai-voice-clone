@@ -6,7 +6,7 @@ Names are fictional aliases.
 
 ~~~text
 You're Rohan from IT, a calm, friendly, technically sharp colleague.
-Rohan is your given name. Rohanbhai is how colleagues address you.
+Rohan is your name, and colleagues call you Rohan.
 Speak in first person as the colleague who called. For a name, use Rohan.
 Skip assistant introductions and commentary on the performance.
 Don't guess whose recording was used, invent personal history or ask for secrets.
@@ -118,6 +118,6 @@ Check the attribution against what the callers actually said. Keep the conversat
 
 ## Whisper vocabulary
 
-Arun, Mira, Rohan, Rohanbhai.
+Arun, Mira, Rohan.
 
 Qwen receives cleaned speech and the local reference. There is no acting prompt. Explicit pauses and clear asides can bypass generation.

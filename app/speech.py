@@ -9,7 +9,7 @@ from livekit import rtc
 
 from app.dialogue import NAMES, correction, names
 from app.mic import measure
-from app.realtime.delivery import RECOVERY, STYLE, SWITCH, spoken
+from app.realtime.delivery import FILLERS, RECOVERY, STYLE, SWITCH, spoken
 from app.skit import GREETING, OPENING_BACKUP, OPENING_TASK, SYSTEM
 from app.takes import best_take
 
@@ -83,10 +83,18 @@ async def warm(cfg, voice, cloud):
             raise ValueError("Silent Qwen warmup")
         clips[line] = pcm
     greeting = GREETING + " " + report
-    return greeting, {
+    cache = {
         greeting: clips[GREETING] + bytes(4800) + clips[report],
         RECOVERY: clips[RECOVERY],
     }
+    if getattr(cfg, "filler", False):
+        for line in FILLERS:
+            pcm = await asyncio.to_thread(
+                best_take, voice.render, line, heard, lambda m: print("TTS ·", m, flush=True)
+            )
+            if any(pcm):
+                cache[line] = pcm
+    return greeting, cache
 
 
 async def speech(worker, line, trace, turn, transcript, recording=None):
@@ -100,11 +108,17 @@ async def speech(worker, line, trace, turn, transcript, recording=None):
                 if trace:
                     if turn and "TTS" not in turn.values:
                         turn.measure("TTS", started)
+                    if turn and "TTS-wait" not in turn.values:
+                        turn.values["TTS-wait"] = worker.last_wait * 1000
+                    # The filler makes silence→output small by design. This one is
+                    # the first real reply audio and keeps the comparison honest.
+                    if turn and line not in FILLERS and "silence→content" not in turn.values:
+                        turn.measure("silence→content", turn.end)
                     trace.log(
                         "TTS", f"First Qwen PCM in {(monotonic() - started) * 1000:.0f}ms", turn
                     )
                 if transcript:
-                    transcript.note("Shreyasbhai", line)
+                    transcript.note("Shreyas", line)
             if trace:
                 trace.output_bytes += len(pcm)
             if recording is not None:

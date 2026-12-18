@@ -15,7 +15,7 @@ class Rehearsal(unittest.TestCase):
         self.assertFalse(config({}).transcript)
         self.assertTrue(config({"VT_TRANSCRIPT": "1"}).transcript)
         with TestClient(phone("x", "y", Mock(), Mock(), Mock(), transcript=True)) as c:
-            self.assertIn("Local transcript on", c.get("/").text)
+            self.assertNotIn("Local transcript", c.get("/").text)
             self.assertEqual(c.get("/transcripts").status_code, 404)
 
     def test_local_notes(self):
@@ -26,12 +26,12 @@ class Rehearsal(unittest.TestCase):
             t = Transcript(Path(tmp))
             t.note("Shared mic", "How about\nnow?")
             t.note("Cue", "switch")
-            t.note("Shreyasbhai", "Much clearer.")
+            t.note("Shreyas", "Much clearer.")
             t.note("Interruption signal")
             t.close()
             self.assertEqual(t.path.stat().st_mode & 0o777, 0o600)
             text = t.path.read_text()
             self.assertIn("Shared mic  How about now?", text)
-            self.assertIn("Shreyasbhai (+0.50s)  Much clearer.", text)
+            self.assertIn("Shreyas (+0.50s)  Much clearer.", text)
             self.assertIn("Interruption signal", text)
             self.assertIn("Call ended", text)

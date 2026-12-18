@@ -32,7 +32,7 @@ from app.host import (
 )
 from app.lan import CA_NAME, CA_PORT, ca_download, ensure_certs, lan_address, tls_proxy
 from app.live_debug import configure, duration, startup
-from app.mini import MODEL, Mini, prompt_key
+from app.mini import MODEL, Mini, check_env_file, load_key
 from app.mobile import Invite, RoomKeys, operator, phone
 from app.speech import warm
 from app.voice import load_voice
@@ -64,6 +64,7 @@ async def verify_local(host, ca):
 
 
 async def main(check=False):
+    check_env_file(".env")
     load_dotenv(".env")
     configure()
     cfg = replace(
@@ -110,7 +111,7 @@ async def main(check=False):
             children.append(proc)
             return proc
 
-        cloud = Mini(prompt_key())
+        cloud = Mini(load_key())
         stack.push_async_callback(cloud.client.aclose)
         startup("SESSION", "Warming local Whisper, Qwen and Mini opening")
         voice = await asyncio.to_thread(load_voice)

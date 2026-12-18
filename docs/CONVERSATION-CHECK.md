@@ -16,7 +16,7 @@ Shreyas calls Hitarth on a shared speakerphone about a fictional report of muffl
 
 ## Run
 
-Stop any previous host. Open **Start Call.command** for a paid direct OpenAI rehearsal and use the hidden key prompt. Recognition and cloning stay on the Mac. Inform everyone of AI, local text transcription and local recording before answering. For no transcript or recording run `VT_TRANSCRIPT=0 VT_RECORD_AUDIO=0 "./Start Call.command"` from the project directory. Connect both devices to Tailscale, scan the private QR, tap Ring then Answer, allow microphone access. End with the red handset or “please stop”. Use several short calls to stay within the session cap.
+Stop any previous host. Open **Start Call.command** for a paid direct OpenAI rehearsal with `OPENAI_API_KEY` set in `.env`. Recognition and cloning stay on the Mac. Inform everyone of AI, local text transcription and local recording before answering. For no transcript or recording run `VT_TRANSCRIPT=0 VT_RECORD_AUDIO=0 "./Start Call.command"` from the project directory. Connect both devices to Tailscale, scan the private QR, tap Ring then Answer, allow microphone access. End with the red handset or “please stop”. Use several short calls to stay within the session cap.
 
 ## Live checks
 

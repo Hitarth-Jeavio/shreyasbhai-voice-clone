@@ -36,7 +36,9 @@ def split_clause(text):
     return None, text
 
 
-async def stream_plan(model, history, transcript=None, *, cloud, observations, trace, turn, emit):
+async def stream_plan(
+    model, history, transcript=None, *, cloud, observations, trace, turn, emit, acknowledge=False
+):
     if cloud is None or model != MODEL or model != cloud.model:
         raise ValueError("Unexpected lab configuration")
     messages = conversation_messages(history, observations=observations, mini_mode=True)
@@ -45,6 +47,12 @@ async def stream_plan(model, history, transcript=None, *, cloud, observations, t
     from app.realtime.context import instructions
 
     system = instructions(system, messages[1:], style=mini.STYLE)
+    if acknowledge:
+        system += (
+            '\nA brief spoken acknowledgement such as "Right, okay." may already have been '
+            "said just before your reply. Start with the substance. Do not open with okay, "
+            "right, alright or similar."
+        )
     turns = messages[1:]
     stage = stage_state(history, mini_mode=True)[0]
     latest = next((t["content"] for t in reversed(turns) if t["role"] == "user"), "")
@@ -128,6 +136,12 @@ async def stream_plan(model, history, transcript=None, *, cloud, observations, t
                         kind = event["type"]
                         if kind == "response.completed":
                             complete = event["response"]["status"] == "completed"
+                            usage = event["response"].get("usage") or {}
+                            cached = (usage.get("input_tokens_details") or {}).get("cached_tokens")
+                            if turn and usage.get("input_tokens") is not None:
+                                turn.info["input_tokens"] = usage["input_tokens"]
+                                turn.info["cached_tokens"] = cached or 0
+                                log(f"Prompt {usage['input_tokens']} tokens · {cached or 0} cached")
                             if complete:
                                 if pending.strip():
                                     reason = await dispatch(pending)

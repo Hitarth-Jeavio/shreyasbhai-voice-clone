@@ -1,9 +1,7 @@
 """Direct text-only Mini session. The key stays in the host's HTTP client."""
 
 import asyncio
-import getpass
-import sys
-import warnings
+import os
 
 import httpx
 
@@ -23,9 +21,24 @@ async def drain_tail(lines):
         return False
 
 
-def prompt_key(model=MODEL):
-    if not sys.stdin.isatty():
-        raise SystemExit("Open the call launcher in Terminal.")
+KEY_VAR = "OPENAI_API_KEY"
+
+
+def load_key(model=MODEL, env=None):
+    """Read the OpenAI key from the environment (.env is loaded by the host). Never echoed."""
+    own = env is None
+    env = os.environ if own else env
+    key = (env.get(KEY_VAR) or "").strip()
+    if not key:
+        raise SystemExit(
+            f"{KEY_VAR} is not set. Put it in .env (see .env.example) or export it, then start again."
+        )
+    if not key.isascii() or not key.isprintable() or " " in key or key.startswith("sk-or-"):
+        raise SystemExit(f"{KEY_VAR} should be a direct OpenAI key.")
+    if own:
+        # The voice worker and LiveKit server are children of this process. Keep the key
+        # in this process only.
+        os.environ.pop(KEY_VAR, None)
     print(
         f"Paid OpenAI {model} session ({EFFORT} reasoning). One opening request, then up to two requests per turn."
     )
@@ -33,18 +46,18 @@ def prompt_key(model=MODEL):
         "OpenAI receives persona, selected conversation text, turn metadata and a phone level label. Audio and cloning stay local."
     )
     print("Response storage off. Abuse monitoring logs may be retained up to 30 days.")
-    print("Tell everyone before answering. Enter your key to start or Return to cancel.")
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", getpass.GetPassWarning)
-        try:
-            key = getpass.getpass("OpenAI API key (hidden): ").strip()
-        except (EOFError, getpass.GetPassWarning):
-            raise SystemExit("Secure input unavailable. Cancelled.") from None
-    if not key:
-        raise SystemExit("Cancelled.")
-    if not key.isascii() or not key.isprintable() or " " in key or key.startswith("sk-or-"):
-        raise SystemExit("Expected a direct OpenAI key.")
+    print(f"Key read from {KEY_VAR}. Tell everyone before answering.")
     return key
+
+
+def check_env_file(path=".env"):
+    """Warn when the file holding the key can be read by other accounts."""
+    try:
+        mode = os.stat(path).st_mode
+    except FileNotFoundError:
+        return
+    if mode & 0o077:
+        print(f"Warning: {path} is readable by other users. Run: chmod 600 {path}", flush=True)
 
 
 class Mini:

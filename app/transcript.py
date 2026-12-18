@@ -22,7 +22,7 @@ class Transcript:
         self.note("IT rehearsal", now.isoformat(timespec="seconds"))
         self.note(
             "Guide",
-            "Shared mic = speech recognition. Shreyasbhai = synthesized text, possibly interrupted. Latency is final recognition to first generated audio on the Mac.",
+            "Shared mic = speech recognition. Shreyas = synthesized text, possibly interrupted. Latency is final recognition to first generated audio on the Mac.",
         )
         print(f"Local transcript enabled • {self.path}", flush=True)
 
@@ -41,7 +41,7 @@ class Transcript:
         stamp = now - self.start
         if label == "Shared mic":
             self.last_input = now
-        if label == "Shreyasbhai" and self.last_input is not None:
+        if label == "Shreyas" and self.last_input is not None:
             label += f" (+{now - self.last_input:.2f}s)"
             self.last_input = None
         clean = " ".join(text.split())

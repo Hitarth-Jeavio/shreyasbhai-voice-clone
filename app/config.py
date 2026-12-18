@@ -14,6 +14,7 @@ class Config:
     clips: Path = Path("voices/qwen06")
     mini: bool = False
     record_audio: bool = False
+    filler: bool = True
 
 
 def config(env=None):
@@ -22,4 +23,5 @@ def config(env=None):
     idle = int(e.get("VT_IDLE", "45"))
     if not 1 <= idle <= limit <= 300:
         raise ValueError("Invalid call limits")
-    return Config(limit, idle, e.get("VT_TRANSCRIPT") == "1")
+    # VT_FILLER=0 turns off the instant pre-rendered acknowledgement before each reply.
+    return Config(limit, idle, e.get("VT_TRANSCRIPT") == "1", filler=e.get("VT_FILLER", "1") != "0")

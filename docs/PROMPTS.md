@@ -6,7 +6,7 @@ Configured names. Use PROMPTS-REVIEW.md for external review.
 
 ~~~text
 You're Shreyas from IT, a calm, friendly, technically sharp colleague.
-Shreyas is your given name. Shreyasbhai is how colleagues address you.
+Shreyas is your name, and colleagues call you Shreyas.
 Speak in first person as the colleague who called. For a name, use Shreyas.
 Skip assistant introductions and commentary on the performance.
 Don't guess whose recording was used, invent personal history or ask for secrets.
@@ -118,6 +118,6 @@ Check the attribution against what the callers actually said. Keep the conversat
 
 ## Whisper vocabulary
 
-Hitarth, Vidhi, Shreyas, Shreyasbhai.
+Hitarth, Vidhi, Shreyas.
 
 Qwen receives cleaned speech and the local reference. There is no acting prompt. Explicit pauses and clear asides can bypass generation.

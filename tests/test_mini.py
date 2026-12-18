@@ -12,5 +12,6 @@ class LiveMini(unittest.IsolatedAsyncioTestCase):
             phone("x", "y", Mock(), Mock(), Mock(), use_cloud=True, transcript=True)
         ) as c:
             page = c.get("/").text
-            self.assertIn("Local transcript on", page)
-            self.assertIn("Text and a mic level label go to OpenAI", page)
+            self.assertNotIn("Local transcript", page)
+            self.assertNotIn("OpenAI", page)
+            self.assertIn('data-diagnostics="on"', page)

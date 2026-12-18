@@ -3,6 +3,7 @@
 import asyncio
 import json
 import tempfile
+from collections import deque
 from contextlib import aclosing
 from pathlib import Path
 from time import monotonic
@@ -15,7 +16,15 @@ from livekit.plugins import silero
 from app.call_recording import LiveRecording
 from app.live_debug import excerpt
 from app.mini import MODEL
-from app.realtime.delivery import RECOVERY, pause, wrap_up
+from app.realtime.delivery import (
+    FILLER_DELAY,
+    FILLER_DELAY_AFTER,
+    RECOVERY,
+    pause,
+    pick_filler,
+    strip_filler,
+    wrap_up,
+)
 from app.realtime.stream import stream_plan
 from app.runtime import SpeechWorker, stop_requested
 from app.skit import SYSTEM
@@ -37,6 +46,10 @@ class Whisper(stt.STT):
             recognize, samples_from(buffer), c.cfg.whisper
         )
         c.obs.measured_at = start
+        if c.trace:
+            t = c.trace.input()
+            # LiveKit's own endpointing and scheduling, before Whisper begins.
+            t.measure("end→STT", t.end, start)
         c.obs.uncertain = uncertain
         c.obs.level = level
         c.touch()
@@ -74,7 +87,12 @@ class Reply(llm.LLMStream):
     async def _run(self):
         c = self._llm.call
         history = [
-            {"role": m.role, "content": m.text_content}
+            {
+                "role": m.role,
+                "content": strip_filler(m.text_content)
+                if m.role == "assistant"
+                else m.text_content,
+            }
             for m in self._chat_ctx.items
             if isinstance(m, llm.ChatMessage) and m.role in ("user", "assistant") and m.text_content
         ]
@@ -89,6 +107,20 @@ class Reply(llm.LLMStream):
             spoken.append(line)
             return True
 
+        latest = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
+        ack = pick_filler(latest, c.recent, c.worker.cache) if c.cfg.filler else ""
+        delay = FILLER_DELAY_AFTER if c.filled_last else FILLER_DELAY
+        c.filled_last = False
+
+        async def acknowledge():
+            await asyncio.sleep(delay)
+            if not spoken:  # no await between this check and the chunk being queued
+                c.recent.append(ack)
+                c.filled_last = True
+                c.log("TTS", f"Acknowledgement after {delay:.1f}s without a reply")
+                await emit(ack)
+
+        cover = asyncio.create_task(acknowledge()) if ack else None
         try:
             sent, status = await stream_plan(
                 MODEL,
@@ -99,6 +131,7 @@ class Reply(llm.LLMStream):
                 trace=c.trace,
                 turn=turn,
                 emit=emit,
+                acknowledge=c.cfg.filler,
             )
             if not sent:
                 c.note("Recovery", status)
@@ -112,6 +145,9 @@ class Reply(llm.LLMStream):
             if c.trace and turn is not c.trace.playing:
                 c.trace.finish(turn, "context cancelled")
             raise
+        finally:
+            if cover:
+                cover.cancel()
 
 
 class Shreyas(Agent):
@@ -204,6 +240,8 @@ class Call:
         self.worker = SpeechWorker(voice.render, stream=voice.stream, cache=cache)
         self.end = asyncio.Event()
         self.closing = False
+        self.recent = deque(maxlen=3)  # acknowledgements that actually played
+        self.filled_last = False
         self.touch()
 
     def touch(self):
@@ -308,6 +346,7 @@ def save(trace):
                 "interruptions": trace.signals,
                 "browser_quiet_estimates_ms": trace.probe_samples,
                 "turns_ms": [t.values for t in trace.turns],
+                "turns_info": [t.info for t in trace.turns],
             },
             f,
             indent=2,

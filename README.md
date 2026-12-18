@@ -2,11 +2,11 @@
 
 [Engineering handover · call flow, file guide and debugging](docs/KT.md)
 
-Shreyasbhai is an IT colleague persona for a live meetup demo, spoken with Shreyas's authorized cloned voice. He calls Hitarth on a shared speakerphone about a fictional report of muffled Zoom audio, checks Hitarth's mic, then Vidhi's, then wishes them luck and hangs up. The skit simulates the Zoom feedback while the model improvises the dialogue. There is no live Zoom connection. The phone identifies the AI voice before answer.
+Shreyas is an IT colleague persona for a live meetup demo, spoken with Shreyas's authorized cloned voice. He calls Hitarth on a shared speakerphone about a fictional report of muffled Zoom audio, checks Hitarth's mic, then Vidhi's, then wishes them luck and hangs up. The skit simulates the Zoom feedback while the model improvises the dialogue. There is no live Zoom connection. The phone identifies the AI voice before answer.
 
 ## Run on the prepared Mac
 
-- **Start Call.command** is the only launcher. It starts a paid GPT-5.4 mini session (reasoning effort none) on LiveKit Agents with local Whisper and the local Qwen3-TTS clone. Close any other host. Enter a direct OpenAI API key at the hidden Terminal prompt. It stays in process memory. Let speakers know that selected conversation text, persona instructions and turn metadata go to OpenAI and that local text transcripts are on by default. The phone audio and the voice reference stay on your devices. Scan the QR and tap **Ring**, then **Answer**. Stop the launcher with Control-C. No automatic provider fallback.
+- **Start Call.command** is the only launcher. It starts a paid GPT-5.4 mini session (reasoning effort none) on LiveKit Agents with local Whisper and the local Qwen3-TTS clone. Close any other host. Put a direct OpenAI API key in `.env` as `OPENAI_API_KEY` (copy `.env.example`, then `chmod 600 .env`) or export it before launching. The host reads it once, removes it from its own environment so the voice worker and LiveKit server do not inherit it, and keeps it in process memory. Let speakers know that selected conversation text, persona instructions and turn metadata go to OpenAI and that local text transcripts are on by default. The phone audio and the voice reference stay on your devices. Scan the QR and tap **Ring**, then **Answer**. To take the call on the Mac itself instead, click **Or answer on this Mac** under the QR. It opens the same call screen in the browser over `127.0.0.1`, with no certificate or Tailscale needed. Stop the launcher with Control-C. No automatic provider fallback.
 - **`"./Start Call.command" --check`** runs a no-key, no-call smoke check.
 - **Check Network.command** checks Tailscale, the private HTTPS routes and local servers while the host is running.
 - **Setup.command** installs or repairs everything for a fresh Mac.
@@ -45,7 +45,7 @@ tests/  scripts/  docs/
 voices/                 private: reference.wav and reference.txt (not in Git)
 ```
 
-The earlier Pipecat stack, local Gemma mode and desktop browser fallback were removed on 2026-12-16. There is no live fallback besides a clearly labelled prerecorded sample.
+The earlier Pipecat stack, local Gemma mode and its desktop browser fallback were removed on 2026-12-16. Since 2026-12-18, **Or answer on this Mac** is the desktop path on the current stack: the same AI, voice and skit, answered in the Mac's browser.
 
 [Mobile troubleshooting](docs/MOBILE.md) · [Rehearsal](docs/IT-SKIT.md) · [Flow and service diagrams](docs/ARCHITECTURE.md) · [Decision history](docs/PROGRESS.md)
 

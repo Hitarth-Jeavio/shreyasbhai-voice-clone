@@ -6,7 +6,7 @@ const code = location.hash.slice(1)
 history.replaceState(null, '', location.pathname)
 const message = (status, hint) => {
   byId('status').textContent = status
-  if (hint) byId('hint').textContent = hint
+  byId('hint').textContent = hint || ''
 }
 let active = null
 const root = document.documentElement
@@ -36,7 +36,7 @@ async function keepAwake() {
 }
 function allowSleep() {
   wantScreen = false
-  wakeStatus.textContent = 'Internet call'
+  wakeStatus.textContent = ''
   const lock = wakeLock
   wakeLock = null
   if (lock && !lock.released) lock.release().catch(()=>{})
@@ -63,50 +63,83 @@ async function reportPlayback(s) {
   finally { s.sampling = false }
 }
 let ringtone, ringTimeout
+// Recorded desk-phone ring (app/web/ring.mp3). Five and a half rings fit the ring window.
+// The file is fetched when the page opens so it starts the instant Ring is tapped.
+const RING_SECONDS = 12.9
+let ringFile = new Audio('/ring.mp3')
+ringFile.preload = 'auto'
+ringFile.addEventListener('error', () => { ringFile = null })
+// Synthesized fallback bell, used when the recording is missing or the browser refuses it.
+const RING_PARTIALS = [1400, 2050]
+const RING_STRIKES_PER_SECOND = 20
+const RING_BURSTS = [[0, .8], [1.2, .8]]  // [start, length] in seconds within one cycle
+const RING_CYCLE = 4
+const RING_CYCLES = 3
 function silenceRing() {
   clearTimeout(ringTimeout)
   ringtone?.close().catch(()=>{})
   ringtone = null
+  if (ringFile) { ringFile.pause(); ringFile.currentTime = 0 }
 }
 function ring() {
   wantScreen = true
   void keepAwake()
   start.querySelector('span').textContent = 'Answer'
   start.onclick = () => { silenceRing(); dial() }
-  message('Incoming call', 'IT support · Tap Answer to connect.')
+  message('Incoming call')
   if (!isFull()) void toggleScreen()
-  ringTimeout = setTimeout(()=>{ silenceRing(); if (!active) allowSleep() }, 12000)
+  ringTimeout = setTimeout(()=>{ silenceRing(); if (!active) allowSleep() }, RING_SECONDS * 1000)
+  if (ringFile) {
+    ringFile.volume = 1
+    ringFile.play().catch(() => { ringFile = null; ringBell() })
+  } else ringBell()
+}
+function ringBell() {
   try {
     ringtone = new (window.AudioContext || window.webkitAudioContext)()
     ringtone.resume().catch(()=>{})
-    for (let i=0;i<5;i++) {
-      for (const [delay,hz] of [[0,660],[.18,880],[.42,990],[.63,880]]) {
-        const osc = ringtone.createOscillator(), gain = ringtone.createGain()
-        const at = ringtone.currentTime + .05 + i*2.4 + delay
-        osc.frequency.value = hz
-        gain.gain.setValueAtTime(0,at)
-        gain.gain.linearRampToValueAtTime(.14,at+.015)
-        gain.gain.exponentialRampToValueAtTime(.0001,at+.31)
-        osc.connect(gain).connect(ringtone.destination)
-        osc.start(at)
-        osc.stop(at+.32)
+    // Classic desk-phone bell: two bell partials struck about 20 times a second, in a
+    // double ring (two bursts, a short gap, then a pause).
+    const base = ringtone.currentTime + .05
+    for (let i=0;i<RING_CYCLES;i++) {
+      for (const [offset,length] of RING_BURSTS) {
+        const at = base + i*RING_CYCLE + offset
+        const env = ringtone.createGain(), strike = ringtone.createGain()
+        env.gain.setValueAtTime(0,at)
+        env.gain.linearRampToValueAtTime(1,at+.01)
+        env.gain.setValueAtTime(1,at+length-.02)
+        env.gain.linearRampToValueAtTime(0,at+length)
+        strike.gain.value = .5
+        const lfo = ringtone.createOscillator(), depth = ringtone.createGain()
+        lfo.frequency.value = RING_STRIKES_PER_SECOND
+        depth.gain.value = .5
+        lfo.connect(depth).connect(strike.gain)
+        strike.connect(env).connect(ringtone.destination)
+        lfo.start(at)
+        lfo.stop(at+length)
+        for (const hz of RING_PARTIALS) {
+          const osc = ringtone.createOscillator(), level = ringtone.createGain()
+          osc.frequency.value = hz
+          level.gain.value = .22
+          osc.connect(level).connect(strike)
+          osc.start(at)
+          osc.stop(at+length)
+        }
       }
     }
   } catch { ringtone?.close().catch(()=>{}); ringtone = null }
 }
 window.addEventListener('pagehide',silenceRing)
-const expand = byId('expand'), fullscreen = byId('fullscreen')
+const expand = byId('expand')
 const audioToggle = byId('audioToggle')
 const canExpand = !!(root.requestFullscreen || root.webkitRequestFullscreen) &&
   document.fullscreenEnabled !== false
 const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement)
 function syncScreen() {
   const full = isFull()
-  expand.hidden = !canExpand || !!active
-  fullscreen.hidden = !canExpand
-  for (const key of [expand, fullscreen]) key.setAttribute('aria-pressed', String(full))
+  expand.hidden = !canExpand
+  expand.setAttribute('aria-pressed', String(full))
   expand.setAttribute('aria-label', full ? 'Exit full screen' : 'Enter full screen')
-  fullscreen.querySelector('span').textContent = full ? 'Exit full screen' : 'Full screen'
 }
 async function toggleScreen() {
   if (!canExpand) return
@@ -119,14 +152,15 @@ async function toggleScreen() {
   }
   syncScreen()
 }
-expand.onclick = fullscreen.onclick = toggleScreen
+expand.onclick = toggleScreen
 document.addEventListener('fullscreenchange', syncScreen)
 document.addEventListener('webkitfullscreenchange', syncScreen)
 syncScreen()
 function setSound(enabled) {
   sound.muted = !enabled
+  // Pressed (highlighted) means incoming audio is off, like Mute for the microphone.
   audioToggle.setAttribute('aria-pressed', String(!enabled))
-  audioToggle.querySelector('span').textContent = enabled ? 'Sound on' : 'Sound off'
+  audioToggle.setAttribute('aria-label', enabled ? 'Speaker on' : 'Speaker off')
 }
 audioToggle.onclick = () => setSound(sound.muted)
 
@@ -137,7 +171,7 @@ function draw() {
   const levels = room ? [room.localParticipant, ...room.remoteParticipants.values()] : []
   const level = Math.min(1, Math.max(0,...levels.map(p => p.audioLevel || 0)) * 2.5)
   ctx.clearRect(0,0,440,220)
-  ctx.fillStyle = '#f5ffff'
+  ctx.fillStyle = '#ffffff'
   phase += level * .2
   for (let i=0; i<31; i++) {
     const height = 10 + Math.sin(i*Math.PI/30)**2 * (30 + level*153) *
@@ -171,7 +205,7 @@ function release(s, status, hint) {
   message(status, hint)
 }
 function ended(s, status='Call ended') {
-  release(s, status, 'Scan the latest QR code on your Mac for a new call.')
+  release(s, status, status === 'Call ended' ? '' : 'Scan the latest QR code on your Mac for a new call.')
 }
 async function listen(s) {
   if (active !== s || !s.remote || s.started) return
@@ -187,7 +221,7 @@ async function listen(s) {
     }
     clearTimeout(s.deadline)
     audioToggle.disabled = false
-    message('Connected', 'You can interrupt at any time.')
+    message('')
     clock.hidden = false
     s.timer = setInterval(()=>{
       const elapsed = Math.floor((performance.now()-s.started)/1000)
@@ -195,7 +229,7 @@ async function listen(s) {
     }, 500)
   } catch {
     if (active === s) {
-      message('Enable playback', 'Tap below to hear the AI disclosure.')
+      message('')
       play.hidden = false
     }
   }
@@ -217,7 +251,7 @@ async function dial() {
   mute.setAttribute('aria-pressed','false')
   mute.querySelector('span').textContent='Mute'
   draw()
-  message('Preparing microphone', 'Allow microphone access to start the call.')
+  message('Connecting…')
   room.startAudio().catch(()=>{})
   room.on(RoomEvent.Disconnected,()=>ended(s,'Disconnected'))
   room.on(RoomEvent.TrackSubscribed,(track, publication, participant)=>{
@@ -234,9 +268,9 @@ async function dial() {
     release(s,'Microphone unavailable','Allow microphone access in browser settings and try again.')
     return
   }
-  message('Connecting', 'Joining your private room…')
+  message('Connecting…')
   s.deadline = setTimeout(()=>ended(s,'Connection timed out'),50000)
-  const ws = s.ws = new WebSocket('wss://' + location.host + '/call')
+  const ws = s.ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/call')
   ws.onopen = ()=>{if(active===s){s.used=true;ws.send(code)}}
   ws.onclose = e=>ended(s,({1008:'Invite expired or busy',1011:'AI unavailable',1013:'Connection timed out'})[e.code] || 'Call ended')
   ws.onmessage = async e=>{
@@ -248,7 +282,7 @@ async function dial() {
       await room.localParticipant.publishTrack(s.mic,{source:Track.Source.Microphone})
       if (active !== s) return
       mute.disabled = false
-      message('Connecting to IT', 'Waiting for the AI to answer…')
+      message('Connecting…')
       ws.send('joined')
     } catch { ended(s,'Could not join room') }
   }
